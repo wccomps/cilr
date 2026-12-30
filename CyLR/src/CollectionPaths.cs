@@ -114,13 +114,15 @@ namespace CyLR
                                     staticPaths.Add(pathData);
                                     break;
                                 case "glob":
-                                    globPaths.Add(Glob.Parse(pathData));
+                                    globPaths.AddRange(ParseGlobs(pathData));
                                     break;
                                 case "regex":
                                     regexPaths.Add(new Regex(pathData));
                                     break;
                                 case "force":
                                     collectionPaths.Add(pathData);
+                                    break;
+                                case "option":  // Handled by Arguments
                                     break;
                                 default:
                                     logger.warn(String.Format("Excluding invalid path format \"{0}\"", line));
@@ -160,24 +162,14 @@ namespace CyLR
                     string systemRoot = Environment.ExpandEnvironmentVariables("%SYSTEMROOT%");
                     string programData = Environment.ExpandEnvironmentVariables("%PROGRAMDATA%");
                     string systemDrive = Environment.ExpandEnvironmentVariables("%SystemDrive%");
-                    globPaths.Add(Glob.Parse(systemRoot + @"\Tasks\**"));
-                    globPaths.Add(Glob.Parse(systemRoot + @"\Prefetch\**"));
-                    globPaths.Add(Glob.Parse(systemRoot + @"\System32\sru\**"));
-                    globPaths.Add(Glob.Parse(systemRoot + @"\System32\winevt\Logs\**"));
-                    globPaths.Add(Glob.Parse(systemRoot + @"\System32\Tasks\**"));
-                    globPaths.Add(Glob.Parse(systemRoot + @"\System32\LogFiles\W3SVC1\**"));
-                    globPaths.Add(Glob.Parse(systemRoot + @"\Appcompat\Programs\**"));
-                    globPaths.Add(Glob.Parse(programData + @"\Microsoft\Windows\Start Menu\Programs\Startup\**"));
-                    globPaths.Add(Glob.Parse(systemDrive + @"\$Recycle.Bin\**\$I*"));
-                    globPaths.Add(Glob.Parse(systemDrive + @"\$Recycle.Bin\$I*"));
-                    
+                    globPaths.AddRange(ParseGlobs(WindowsPatterns(systemRoot, programData, systemDrive)));
+
                     if (arguments.Installer)
                     {
                         globPaths.Add(Glob.Parse(systemRoot + @"\Installer\**"));
                     }
 
                     staticPaths.Add(@"%SYSTEMROOT%\SchedLgU.Txt");
-                    staticPaths.Add(@"%SYSTEMROOT%\inf\setupapi.dev.log");
                     staticPaths.Add(@"%SYSTEMROOT%\System32\drivers\etc\hosts");
                     staticPaths.Add(@"%SYSTEMROOT%\System32\config\SAM");
                     staticPaths.Add(@"%SYSTEMROOT%\System32\config\SYSTEM");
@@ -194,30 +186,30 @@ namespace CyLR
 
 
                     // Send static filesystem artifacts to collectionPaths directly
-                    collectionPaths.Add(@"%SystemDrive%\$LogFile");
-                    collectionPaths.Add(@"%SystemDrive%\$MFT");
+                    foreach (var drive in GetNtfsDrives().Append(systemDrive).Distinct(StringComparer.OrdinalIgnoreCase))
+                    {
+                        collectionPaths.Add(drive + @"\$LogFile");
+                        collectionPaths.Add(drive + @"\$MFT");
+                    }
                     // Add USN if enabled
                     if (Usnjrnl)
                     {
                         collectionPaths.Add(@"%SystemDrive%\$Extend\$UsnJrnl:$J");
                     }
-                    
+    
                     // Expand envars for all staticPaths.
                     staticPaths = staticPaths.Select(Environment.ExpandEnvironmentVariables).ToList();
                     collectionPaths = collectionPaths.Select(Environment.ExpandEnvironmentVariables).ToList();
-                    
+    
                     // Add user specific paths to static list.
-                    var users = FindUsers();
+                    var users = FindUsers().ToList();
+                    // The first also finds profiles no longer in the registry, the second is SYSTEM in 32-bit programs
+                    var profiles = new[] { systemDrive + @"\Users\*", systemRoot + @"\SysWOW64\config\systemprofile" }
+                        .Concat(users.Select(user => user.ProfilePath)
+                            .Where(path => !string.Equals(Path.GetDirectoryName(path), systemDrive + @"\Users", StringComparison.OrdinalIgnoreCase)));
+                    globPaths.AddRange(profiles.SelectMany(profile => ParseGlobs(WindowsUserPatterns(profile))));
                     foreach (var user in users)
                     {
-                        globPaths.Add(Glob.Parse($@"{user.ProfilePath}\AppData\Roaming\Microsoft\Windows\Recent\**"));
-                        globPaths.Add(Glob.Parse($@"{user.ProfilePath}\AppData\Local\Microsoft\Windows\WebCache\**"));
-                        globPaths.Add(Glob.Parse($@"{user.ProfilePath}\AppData\Roaming\Microsoft\Windows\Recent\AutomaticDestinations\**"));
-                        globPaths.Add(Glob.Parse($@"{user.ProfilePath}\AppData\Roaming\Mozilla\Firefox\Profiles\**"));
-                        globPaths.Add(Glob.Parse($@"{user.ProfilePath}\AppData\Local\ConnectedDevicesPlatform\**"));
-                        globPaths.Add(Glob.Parse($@"{user.ProfilePath}\AppData\Local\Microsoft\Windows\Explorer\**"));
-                        // RDP bitmap cache
-                        globPaths.Add(Glob.Parse($@"{user.ProfilePath}\AppData\Local\Microsoft\Terminal Server Client\Cache\**"));
 
                         staticPaths.Add($@"{user.ProfilePath}\NTUSER.DAT");
                         staticPaths.Add($@"{user.ProfilePath}\NTUSER.DAT.LOG1");
@@ -225,65 +217,13 @@ namespace CyLR
                         staticPaths.Add($@"{user.ProfilePath}\AppData\Local\Microsoft\Windows\UsrClass.dat");
                         staticPaths.Add($@"{user.ProfilePath}\AppData\Local\Microsoft\Windows\UsrClass.dat.LOG1");
                         staticPaths.Add($@"{user.ProfilePath}\AppData\Local\Microsoft\Windows\UsrClass.dat.LOG2");
-                        staticPaths.Add($@"{user.ProfilePath}\AppData\Local\Google\Chrome\User Data\Default\History");
-                        staticPaths.Add($@"{user.ProfilePath}\AppData\Local\Microsoft\Edge\User Data\Default\History");
-                        staticPaths.Add($@"{user.ProfilePath}\AppData\Roaming\Microsoft\Windows\PowerShell\PSReadline\ConsoleHost_history.txt");
                     }
                 }
                 // Handle macOS platforms
                 else if (Platform.IsUnixLike() && hasMacOSFolders)
                 {
                     logger.info("macOS platform detected");
-                    // Define default paths to collect
-                    var defaultPaths = new List<string> 
-                    {
-                        "/etc/hosts.allow",
-                        "/etc/hosts.deny",
-                        "/etc/hosts",
-                        "/private/etc/hosts.allow",
-                        "/private/etc/hosts.deny",
-                        "/private/etc/hosts",
-                        "/etc/passwd",
-                        "/etc/group",
-                        "/private/etc/passwd",
-                        "/private/etc/group",
-                    };
-                    staticPaths.AddRange(defaultPaths);
-
-                    // Expand envars for all staticPaths.
-                    staticPaths = staticPaths.Select(Environment.ExpandEnvironmentVariables).ToList();
-
-
-                    var defaultGlobs = new List<Glob> {
-                        Glob.Parse("**/Library/*Support/Google/Chrome/Default/*"),
-                        Glob.Parse("**/Library/*Support/Google/Chrome/Default/History*"),
-                        Glob.Parse("**/Library/*Support/Google/Chrome/Default/Cookies*"),
-                        Glob.Parse("**/Library/*Support/Google/Chrome/Default/Bookmarks*"),
-                        Glob.Parse("**/Library/*Support/Google/Chrome/Default/Extensions/**"),
-                        Glob.Parse("**/Library/*Support/Google/Chrome/Default/Last*"),
-                        Glob.Parse("**/Library/*Support/Google/Chrome/Default/Shortcuts*"),
-                        Glob.Parse("**/Library/*Support/Google/Chrome/Default/Top*"),
-                        Glob.Parse("**/Library/*Support/Google/Chrome/Default/Visited*"),
-                        Glob.Parse("**/places.sqlite*"),
-                        Glob.Parse("**/downloads.sqlite*"),
-                        Glob.Parse("**/*.plist"),
-                        Glob.Parse("/Users/*/.*history"),
-                        Glob.Parse("/private/var/root/.*history"),
-                        Glob.Parse("/System/Library/StartupItems/**"),
-                        Glob.Parse("/System/Library/LaunchAgents/**"),
-                        Glob.Parse("/System/Library/LaunchDaemons/**"),
-                        Glob.Parse("/Library/LaunchAgents/**"),
-                        Glob.Parse("/Library/LaunchDaemons/**"),
-                        Glob.Parse("/Library/StartupItems/**"),
-                        Glob.Parse("/var/log/**"),
-                        Glob.Parse("/private/var/log/**"),
-                        Glob.Parse("/private/etc/rc.d/**"),
-                        Glob.Parse("/etc/rc.d/**"),
-                        Glob.Parse("/.fseventsd/**"),
-                        Glob.Parse("/System/Volumes/Data/.fseventsd/**")
-                    };
-                    globPaths.AddRange(defaultGlobs);
-                    
+                    globPaths.AddRange(ParseGlobs(MacPatterns));
                 } 
                 // Handle Linux platforms
                 else if (Platform.IsUnixLike())
@@ -310,115 +250,18 @@ namespace CyLR
                         // Sys
                         "/sys/firmware/acpi/tables/DSDT",
 
-                        //etc
-                        "/etc/hosts.allow",
-                        "/etc/hosts.deny",
-                        "/etc/hosts",
-                        "/etc/passwd",
-                        "/etc/group",
-                        "/etc/crontab",
-                        "/etc/cron.allow",
-                        "/etc/cron.deny",
-                        "/etc/anacrontab",
+                        // var
                         "/var/spool/anacron/cron.daily",
                         "/var/spool/anacron/cron.hourly",
                         "/var/spool/anacron/cron.weekly",
                         "/var/spool/anacron/cron.monthly",
-                        "/etc/apt/sources.list",
-                        "/etc/apt/trusted.gpg",
-                        "/etc/apt/trustdb.gpg",
-                        "/etc/resolv.conf",
-                        "/etc/fstab",
-                        "/etc/issue",
-                        "/etc/issue.net",
-                        "/etc/insserv.conf",
-                        "/etc/localtime",
-                        "/etc/timezone",
-                        "/etc/pam.conf",
-                        "/etc/rsyslog.conf",
-                        "/etc/xinetd.conf",
-                        "/etc/netgroup",
-                        "/etc/nsswitch.conf",
-                        "/etc/ntp.conf",
-                        "/etc/yum.conf",
-                        "/etc/chrony.conf",
-                        "/etc/sudoers",
-                        "/etc/logrotate.conf",
-                        "/etc/environment",
-                        "/etc/hostname",
-                        "/etc/host.conf",
-                        "/etc/fstab",
-                        "/etc/machine-id",
-                        "/etc/screenrc",
                     };
                     staticPaths.AddRange(defaultPaths);
 
                     // Expand envars for all staticPaths.
                     staticPaths = staticPaths.Select(Environment.ExpandEnvironmentVariables).ToList();
 
-                    var defaultGlobs = new List<Glob> {
-                        // User profiles
-                        Glob.Parse("/home/*/.*history"),
-                        Glob.Parse("/home/*/.ssh/known_hosts"),
-                        Glob.Parse("/home/*/.ssh/config"),
-                        Glob.Parse("/home/*/.ssh/authorized_keys"),
-                        Glob.Parse("/home/*/.viminfo"),
-                        Glob.Parse("/home/*/.profile"),
-                        Glob.Parse("/home/*/.*rc"),
-                        Glob.Parse("/home/*/.*_logout"),
-                        Glob.Parse("/home/*/.selected_editor"),
-                        Glob.Parse("/home/*/.wget-hsts"),
-                        Glob.Parse("/home/*/.gitconfig"),
-
-                        // Firefox artifacts
-                        Glob.Parse("/home/*/.mozilla/firefox/*.default*/**/*.sqlite*"),
-                        Glob.Parse("/home/*/.mozilla/firefox/*.default*/**/*.json"),
-                        Glob.Parse("/home/*/.mozilla/firefox/*.default*/**/*.txt"),
-                        Glob.Parse("/home/*/.mozilla/firefox/*.default*/**/*.db*"),
-
-                        // Chrome artifacts
-                        Glob.Parse("/home/*/.config/google-chrome/Default/History*"),
-                        Glob.Parse("/home/*/.config/google-chrome/Default/Cookies*"),
-                        Glob.Parse("/home/*/.config/google-chrome/Default/Bookmarks*"),
-                        Glob.Parse("/home/*/.config/google-chrome/Default/Extensions/**"),
-                        Glob.Parse("/home/*/.config/google-chrome/Default/Last*"),
-                        Glob.Parse("/home/*/.config/google-chrome/Default/Shortcuts*"),
-                        Glob.Parse("/home/*/.config/google-chrome/Default/Top*"),
-                        Glob.Parse("/home/*/.config/google-chrome/Default/Visited*"),
-                        Glob.Parse("/home/*/.config/google-chrome/Default/Preferences*"),
-                        Glob.Parse("/home/*/.config/google-chrome/Default/Login Data*"),
-                        Glob.Parse("/home/*/.config/google-chrome/Default/Web Data*"),
-
-                        // Superuser profiles
-                        Glob.Parse("/root/.*history"),
-                        Glob.Parse("/root/.*rc"),
-                        Glob.Parse("/root/.*_logout"),
-                        
-                        // var
-                        Glob.Parse("/var/log/**"),
-                        Glob.Parse("/var/spool/at/**"),
-                        Glob.Parse("/var/spool/cron/**"),
-                        
-                        // etc
-                        Glob.Parse("/etc/rc.d/**"),
-                        Glob.Parse("/etc/cron.daily/**"),
-                        Glob.Parse("/etc/cron.hourly/**"),
-                        Glob.Parse("/etc/cron.weekly/**"),
-                        Glob.Parse("/etc/cron.monthly/**"),
-                        Glob.Parse("/etc/modprobe.d/**"),
-                        Glob.Parse("/etc/modules-load.d/**"),
-                        Glob.Parse("/etc/*-release"),
-                        Glob.Parse("/etc/pam.d/**"),
-                        Glob.Parse("/etc/rsyslog.d/**"),
-                        Glob.Parse("/etc/yum.repos.d/**"),
-                        Glob.Parse("/etc/init.d/**"),
-                        Glob.Parse("/etc/systemd/**"),
-                        Glob.Parse("/etc/chrony/**"),
-                        Glob.Parse("/etc/default/**"),
-
-                    };
-                    globPaths.AddRange(defaultGlobs);
-                    
+                    globPaths.AddRange(ParseGlobs(LinuxPatterns));
                 } 
                 else 
                 {
@@ -432,6 +275,16 @@ namespace CyLR
             // Get file system listing to populate collection paths
             logger.debug("Enumerating file systems and matching patterns");
             var num_paths_scanned = 0;
+            void Collect(FileInfo file)
+            {
+                var size = GetSize(file);
+                if (size > arguments.MaxFileSize)
+                {
+                    logger.warn($"Skipping '{file}', its {size >> 20} MB exceed --max-size");
+                    return;
+                }
+                collectionPaths.Add(file.ToString());
+            }
             var unreadable = 0;
             var skipped = roots == null ? GetFirmlinkTargets() : new HashSet<string>();
             foreach (var basePath in basePaths)
@@ -445,7 +298,7 @@ namespace CyLR
 
                     // If found in the staticPaths list, add to the collection
                     if (staticPathSet.Contains(entryStr)){
-                        collectionPaths.Add(entryStr);
+                        Collect(entry);
                         continue;
                     }
 
@@ -465,7 +318,7 @@ namespace CyLR
                         }
                         if (globFound)
                         {
-                            collectionPaths.Add(entryStr);
+                            Collect(entry);
                             break; 
                         }
                     }
@@ -488,11 +341,11 @@ namespace CyLR
                         }
                         if (regexFound)
                         {
-                            collectionPaths.Add(entryStr);
+                            Collect(entry);
                             break;
                         }
                     }
-                    
+    
                     if (regexFound)
                     {
                         continue;
@@ -519,6 +372,423 @@ namespace CyLR
 
             // Return paths to collect
             return collectionPaths;
+        }
+
+        internal static string[] WindowsPatterns(string systemRoot, string programData, string systemDrive)
+        {
+            return new[]
+            {
+                systemRoot + @"\{Tasks,Prefetch,SysWOW64\Tasks}\**",
+                systemRoot + @"\System32\{sru,Tasks,GroupPolicy,dhcp,dns}\**",
+                systemRoot + @"\System32\{winevt\Logs,wbem\Repository,wbem\AutoRecover,Microsoft\Protect}\**",
+                systemRoot + @"\System32\config\{DEFAULT*,DRIVERS*,RegBack\**,TxR\**}",
+                systemRoot + @"\System32\{WDI\LogFiles\StartupInfo\*,inetsrv\config\*.config,WindowsPowerShell\v1.0\*profile.ps1}",
+                systemRoot + @"\{Panther,System32\Sysprep}\**\*unattend*.xml",
+                systemRoot + @"\System32\LogFiles\{W3SVC*,HTTPERR,Firewall,SUM}\**",
+                systemRoot + @"\appcompat\{Programs,pca,AIDD}\**",
+                systemRoot + @"\inf\setupapi*.log",
+                systemRoot + @"\SYSVOL\domain\Policies\**",
+                systemDrive + @"\inetpub\logs\LogFiles\**",
+                systemDrive + @"\inetpub\wwwroot\**\{*.as?x,web.config}",
+                @"*:\$Recycle.Bin\**\$I*",
+
+                // Kept after an upgrade
+                systemDrive + @"\Windows.old\Windows\inf\setupapi*.log",
+                systemDrive + @"\Windows.old\Windows\System32\config\{SAM,SECURITY,SOFTWARE,SYSTEM,DEFAULT}*",
+                systemDrive + @"\Windows.old\Windows\System32\winevt\Logs\**",
+                systemDrive + @"\Windows.old\Users\*\{NTUSER.DAT*,AppData\Local\Microsoft\Windows\UsrClass.dat*}",
+
+                programData + @"\Microsoft\Windows\Start Menu\Programs\Startup\**",
+                programData + @"\Microsoft\Windows\WER\**\*.wer",
+                programData + @"\Microsoft\Windows Defender\{Support,Quarantine,Scans\History}\**",
+                programData + @"\Microsoft\Windows Defender\Scans\mpenginedb.db*",
+                programData + @"\Microsoft\Windows\{CapabilityAccessManager\*.db*,AppRepository\StateRepository-*.srd*,Hyper-V\data.vmcx}",
+                programData + @"\Microsoft\Event Viewer\ExternalLogs\**",
+                programData + @"\Microsoft\Search\Data\Applications\Windows\*",
+                systemRoot + @"\{PSEXEC-*.key,Logs\MeasuredBoot\*.log,Setup\Scripts\*.cmd,System32\spool\prtprocs\x64\*.dll}",
+                systemRoot + @"\System32\config\systemprofile\AppData\Local\Microsoft\Windows\CloudAPCache\**",
+                systemRoot + @"\ServiceProfiles\LocalService\AppData\Local\Microsoft\Ngc\**",
+                programData + @"\Microsoft\{Network\Downloader,Crypto,Wlansvc,Group Policy\History,IntuneManagementExtension\Logs}\**",
+                systemDrive + @"\Program Files\PowerShell\*\*profile.ps1",
+                systemDrive + @"\Program Files\WindowsApps\*\AppxManifest.xml",
+                systemDrive + @"\Program Files*\Microsoft SQL Server\*\MSSQL\Log\ERRORLOG*",
+                systemDrive + @"\Program Files\Microsoft\Exchange Server\V15\FrontEnd\HttpProxy\**\*.aspx",
+                systemDrive + @"\Program Files\Microsoft Azure AD Sync\Data\**\ADSync*.?df",
+
+                // Remote access
+                programData + @"\{ssh,AnyDesk,ScreenConnect*,LogMeIn,ZohoMeeting\log,TightVNC\Server\Logs}\**",
+                programData + @"\{JWrapper-Remote Access\**\*.log,RealVNC-Service\*.log*,Splashtop\Temp\log\*}",
+                systemDrive + @"\Program Files*\TeamViewer\*.{log,txt}",
+                systemDrive + @"\Program Files*\ScreenConnect*\{*.config,App_Data\*}",
+                systemDrive + @"\Program Files*\Splashtop\Splashtop Remote\Server\log\*",
+                systemDrive + @"\Program Files*\ATERA Networks\AteraAgent\Packages\*\log.txt",
+                systemRoot + @"\Action1\*.log",
+                programData + @"\{Tailscale\{Logs\**,server-state.conf*},netbird\*.{log,json}}",
+
+                // Servers and products
+                @"*:\Program Files\Microsoft\Exchange Server\V*\Logging\{ECP\Server,OABGeneratorLog,CmdletInfra\Powershell-Proxy\Http}\*",
+                systemRoot + @"\Microsoft.NET\Framework*\v*\Temporary ASP.NET Files\**\{App_Web_*.dll,*.compiled}",
+                @"*:\Program Files\Common Files\microsoft shared\Web Server Extensions\*\TEMPLATE\LAYOUTS\*.{aspx,js}",
+                @"*:\Program Files\Update Services\LogFiles\*.log",
+                systemRoot + @"\{System32\LogFiles\IN*.log,WID\Data\RaAcctDb*,AD FS\*.config}",
+                @"*:\Program Files*\ScreenConnect\App_Extensions\**\*.{ashx,aspx}",
+                @"*:\**\netscan.{xml,lic}",
+            };
+        }
+
+        internal static string[] WindowsUserPatterns(string profile)
+        {
+            return new[]
+            {
+                profile + @"\AppData\Roaming\Microsoft\Windows\{Recent,Start Menu\Programs\Startup,PowerShell\PSReadLine}\**",
+                profile + @"\{NTUSER.DAT*,AppData\Local\Microsoft\Windows\UsrClass.dat*}",
+                profile + @"\AppData\Local\Microsoft\Windows\{WebCache,Explorer}\**",
+                profile + @"\AppData\Local\Microsoft\Windows\Notifications\*.db*",
+                profile + @"\AppData\Local\Microsoft\Windows\WER\**\*.wer",
+                profile + @"\AppData\Local\ConnectedDevicesPlatform\**",
+                profile + @"\AppData\Local\Microsoft\Terminal Server Client\Cache\**",
+                profile + @"\AppData\Local\Microsoft\CLR_*\UsageLogs\*",
+                profile + @"\AppData\Local\Microsoft\OneDrive\{logs,settings}\**",
+                profile + @"\AppData\Local\Microsoft\Windows Terminal\*",
+                profile + @"\AppData\Local\Packages\Microsoft.{WindowsNotepad,WindowsTerminal}*\LocalState\**",
+                profile + @"\AppData\Local\Packages\Microsoft.MicrosoftStickyNotes*\LocalState\plum.sqlite*",
+                profile + @"\AppData\Roaming\Microsoft\Sticky*Notes\*",
+                profile + @"\AppData\Roaming\Microsoft\Office\Recent\**",
+                profile + @"\Documents\**\PowerShell_transcript*",
+                profile + @"\Documents\*PowerShell\*profile.ps1",
+                profile + @"\AppData\LocalLow\Microsoft\CryptnetUrlCache\{MetaData,Content}\*",
+                profile + @"\AppData\Local\{IconCache.db,Diagnostics\**,ElevatedDiagnostics\**,Temp\OneNote\**}",
+                profile + @"\AppData\Local\Microsoft\Windows\{Clipboard\{Pinned,HistoryData}\**,Notifications\wpnidm\*}",
+                profile + @"\AppData\Local\Microsoft\Windows\PowerShell\{StartupProfileData-*,ModuleAnalysisCache}",
+                profile + @"\AppData\Local\Packages\*\SystemAppData\Helium\*.dat*",
+                profile + @"\AppData\Local\Packages\*\Settings\settings.dat*",
+                profile + @"\AppData\Local\Packages\MicrosoftWindows.Client.CBS_*\LocalState\Search\AppsIndex.db*",
+                profile + @"\AppData\Local\Packages\Microsoft.ScreenSketch_*\TempState\Snips\*",
+                profile + @"\AppData\Local\Packages\Microsoft.DesktopAppInstaller_*\LocalState\DiagOutputDir\*",
+                profile + @"\AppData\Local\Packages\Microsoft.RemoteDesktop_*\LocalState\{RemoteDesktopData,Logs}\**",
+                profile + @"\AppData\Local\Packages\Microsoft.YourPhone_*\LocalCache\{DeviceMetadataStorage.json,Indexed\**\*.db*}",
+                profile + @"\AppData\Local\wslc\*.{yaml,json}",
+
+                // Applications
+                profile + @"\AppData\Local\Microsoft\OneDrive\ListSync\Business*\settings\*.db*",
+                profile + @"\AppData\Local\{Microsoft\Office,Packages\Microsoft.Office.*}\**\{OfficeFileCache,TapCache,FileActivityStoreV3,aggmru,MruServiceCache,BackstageInAppNavCache}\**",
+                profile + @"\AppData\Local\{Microsoft\OneNote,Packages\Microsoft.Office.OneNote_*\{LocalCache,LocalState}}\**",
+                profile + @"\AppData\{Roaming\Microsoft\Outlook\*,Local\Microsoft\Outlook\RoamCache\**,Local\Microsoft\Olk\Attachments\**}",
+                profile + @"\AppData\Local\Microsoft\Windows\INetCache\Content.{Outlook,MSO,Word}\**",
+                profile + @"\AppData\Local\Packages\MSTeams_*\LocalCache\Microsoft\MSTeams\{Logs,EBWebView\**\{IndexedDB,Local Storage,Session Storage}}\**",
+                profile + @"\AppData\Local\Packages\MSTeams_*\LocalCache\Microsoft\MSTeams\EBWebView\**\Cookies*",
+                profile + @"\AppData\Roaming\Microsoft\Teams\{*,{IndexedDB,Local Storage,Session Storage,logs}\**,Network\Cookies*}",
+                // Most Electron apps, including AI note takers
+                profile + @"\AppData\Roaming\{*\{IndexedDB,Local Storage,Session Storage,logs}\**,{Granola,Notion,Krisp}\*}",
+                profile + @"\AppData\Local\Microsoft\{Olk\**\UserSettings.json,Power Automate Desktop\Console\Workspace\**}",
+                profile + @"\AppData\Local\{Google\DriveFS\{**\*{sqlite,.db}*,Logs\**},Dropbox\{info.json,instance*\*.db*},Box\Box\{logs,data}\**}",
+                profile + @"\AppData\Roaming\Signal\{config.json,Local State,sql\db.sqlite*}",
+                profile + @"\AppData\Roaming\{Zoom\data\**\*.{db,enksdb}*,Slack\storage\**,discord\Local?Storage\leveldb\*}",
+                profile + @"\AppData\Roaming\Notepad++\{session.xml,backup\*}",
+
+                // Browsers
+                profile + @"\AppData\Local\**\User Data\**\{History,Cookies,Login Data,Web Data,Bookmarks,Local State,Preferences}*",
+                profile + @"\AppData\Local\**\User Data\*\Extensions\*\*\manifest.json",
+                profile + @"\AppData\Local\**\User Data\*\{Sessions\*,Network\{TransportSecurity,Network Persistent State,Reporting and NEL}*}",
+                profile + @"\AppData\Local\**\User Data\*\IndexedDB\https_{chatgpt.com,claude.ai,gemini.google.com}_0.indexeddb.leveldb\*",
+                profile + @"\AppData\Local\Temp\QuickAssist\EBWebView\Default\{History*,Secure Preferences,Network Action Predictor*,Network\DIPS*,Session Storage\*}",
+                profile + @"\AppData\Roaming\Opera Software\**\{History,Cookies,Login Data,Web Data,Bookmarks,Local State,Preferences}*",
+                profile + @"\AppData\Roaming\Mozilla\Firefox\Profiles\**",
+
+                // Credentials
+                profile + @"\AppData\*\Microsoft\{Credentials,Vault,Protect,Crypto}\**",
+                profile + @"\AppData\Local\Microsoft\{TokenBroker,IdentityCache}\**",
+                profile + @"\AppData\Local\Packages\Microsoft.AAD.BrokerPlugin_*\LocalState\**",
+                profile + @"\.azure\commands\*",
+                profile + @"\AppData\Local\Microsoft\Remote Desktop Connection Manager\*",
+                profile + @"\AppData\Roaming\{gcloud,GitHub CLI,KeePass,Bitwarden}\*",
+                profile + @"\AppData\Local\Packages\8bitSolutionsLLC.bitwardendesktop_*\LocalCache\Roaming\Bitwarden\*",
+                profile + @"\{.ssh,.aws,.azure,.kube,.docker}\*",
+                profile + @"\{.*,**\*.kdbx,Documents\**\*.rdg}",
+
+                // Remote access
+                profile + @"\AppData\Roaming\{AnyDesk,RustDesk,TeamViewer,rclone,FileZilla,mRemoteNG}\**",
+                profile + @"\{AppData\Roaming\WinSCP.ini,.config\rclone\*,Documents\ConnectWiseControl\**,AppData\Local\ZohoMeeting\log\**}",
+                profile + @"\{.vscode\cli,.vscode-cli}\*.{json,log}",
+                profile + @"\{.cloudflared\*,.ngrok2\ngrok.yml,AppData\Local\ngrok\ngrok.yml,AppData\Local\Temp\Tailscale\*.log}",
+                profile + @"\AppData\Local\Temp\*.megatools.cache",
+
+                // AI agents
+                profile + @"\{.claude\*,.codex\*,AppData\Local\Claude\Logs\*}",
+                profile + @"\AppData\{Roaming,Local\Packages\*Claude_*\LocalCache\Roaming}\Claude\*.json",
+                profile + @"\{.cursor\{*.json,rules\**},.copilot\{*.json,hooks\**,logs\**},.gemini\*.json,.config\opencode\*,.local\share\opencode\auth.json}",
+                profile + @"\{.lmstudio\{conversations,server-logs}\**,.ollama\{history,logs\*},AppData\Local\Ollama\*.log}",
+                profile + @"\.openclaw\{*,cron\**,skills\**,credentials\**,devices\**,identity\**}",
+            };
+        }
+
+        internal static readonly string[] MacPatterns =
+        {
+            // System
+            "/private/etc/**",
+            "/private/var/{log,at,audit,protected/xprotect,networkd/db,spool/cups}/**",
+            "/private/var/db/{dslocal,lockdown,biome,CoreDuet,SystemPolicyConfiguration,com.apple.backgroundtaskmanagement,oah,dhcpclient,RemoteManagement,analyticsd,ManagedConfigurationFiles,SystemKeys,emondClients}/**",
+            "/private/var/db/{SystemKey,auth.db*,volinfo.database,diagnostics/*.log}",
+            "/private/var/folders/*/*/*/{com.apple.notificationcenter/db2/db*,com.apple.ScreenTimeAgent/Store/**}",
+            "/private/var/folders/*/*/C/com.apple.QuickLook.thumbnailcache/{index.sqlite,cloudthumbnails.db}*",
+            // Per-user TCC.db from macOS 27
+            "/private/var/containers/Data/ProtectedSystem/*/Data/Library/Application Support/com.apple.TCC/**",
+            "/System/Volumes/{Update/restore.log,Preboot/*/cryptex1/current/SystemVersion.plist}",
+            "/{opt/homebrew,usr/local}/Cellar/*/*/INSTALL_RECEIPT.json",
+            // All but the sealed part of /System
+            "{,/[!sS]*/**,/System/Volumes/Data/**}/*.plist",
+            "/private/var/run/{utmpx,resolv.conf}",
+            "/private/{tmp,var/tmp,tftpboot}/**",
+            "/Library/{.*,*/*,*/*/.*,Application Support/*/*}",
+            "/Library/Application Support/{JAMF/tmp/*,JAMF/usage_reports/**,ClaudeCode/**}",
+            "/Users/Shared/{*,*/*,.*/**}",
+            "/Library/{Security/SecurityAgentPlugins,Scripts/Folder Action Scripts}/**",
+            "**/NativeMessagingHosts/*",
+            "{,/Users/*,/private/var/root}/Library/{PreferencePanes,Spotlight,QuickLook,Screen Savers,ColorPickers,Audio/Plug-Ins/HAL}/**",
+            "/usr/local/{etc/periodic/**,bin/amstoold}",
+            "/{private/var/install/*,Library/Apple/usr/libexec/finish_demo_restore}",
+            "/Applications/*.app/Contents/{PlugIns/*.docktileplugin/**,MacOS/.*}",
+            "{/System,}/Library/{LaunchAgents,LaunchDaemons,StartupItems}/**",
+            "/Library/{Bluetooth,Keychains,Logs,Managed Preferences,PrivilegedHelperTools}/**",
+            "/Library/Application Support/com.apple.TCC/**",
+            "{,/System/Volumes/Data,/Volumes/*}/.fseventsd/**",
+
+            // Users
+            "/{Users/*,private/var/root}/.*",
+            "/{Users/*,private/var/root}/{.zsh_sessions,.bash_sessions,.ssh,.aws}/**",
+            "/{Users/*,private/var/root}/{.azure,.kube,.docker,.claude,.codex}/*",
+            "/{Users/*,private/var/root}/.config/{fish,gh,gcloud,rclone}/*",
+            "/{Users/*,private/var/root}/Library/{Biome,Cookies,Keychains,LaunchAgents,Logs,Safari,Shortcuts,Calendars,HTTPStorages}/**",
+            "/{Users/*,private/var/root}/Library/Containers/com.apple.Safari/Data/Library/{Cookies,Safari}/**",
+            "/{Users/*,private/var/root}/Library/{Messages/chat.db*,Updates/**,Scripts/Folder Action Scripts/**}",
+            "/{Users/*,private/var/root}/Library/Group Containers/{group.com.apple.usernoted/db2/db*,group.com.apple.notes/NoteStore.sqlite*,group.com.apple.spotlight/*}",
+            "/{Users/*,private/var/root}/Library/Daemon Containers/*/Data/AgentSessionKit/*.sqlite*",
+            "/{Users/*,private/var/root}/{.local/*,.local/share/fish/*,.githooks/*,.kiro/settings/*,.cursor/*,.Trash/.DS_Store,.vim/plugin/**}",
+            "/{Users/*,private/var/root}/Library/Application Support/{com.apple.TCC,com.apple.sharedfilelist,com.apple.backgroundtaskmanagementagent,com.apple.spotlight*,com.apple.ScreenTimeAgent,Knowledge,.*}/**",
+            "/{Users/*,private/var/root}/Library/{Application Support,Containers/com.bitwarden.desktop/Data/Library/Application Support}/Bitwarden/*",
+            "/{Users/*,private/var/root}/Library/Application Support/{Telegram Desktop/tdata/{*,*/*},*/User/globalStorage/state.vscdb*}",
+
+            // Common places to stage malware
+            "/{Users/*,private/var/root}/Library/{*,Services/*,Google/*,Metadata/*,Caches/*,Caches/GameKit/*,com.apple.*/*,Fonts/*.app/**,Preferences/**}",
+            "/{Users/*,private/var/root}/Library/{Containers/*/*,Containers/*/Data/Library/*,Caches/com.apple.*/*.app/**}",
+            "/{Users/*,private/var/root}/Library/Application Support/{*,*/.*,*/*.sh,com.apple.*/*.app/**,Google/GoogleUpdate.app/**}",
+            "/{Users/*,private/var/root}/{Public/**,.cache/{.*,com.apple.*}/**,.config/{.*,*/*.json},.local/bin/**,.local/share/*/.config/**}",
+
+            // Activity and accounts
+            "/{Users/*,private/var/root}/Library/{Accounts/Accounts*.sqlite*,PersonalizationPortrait/PPSQLDatabase.db*,Assistant/SiriAnalytics.db*}",
+            "/{Users/*,private/var/root}/Library/IntelligencePlatform/{graph.db*,ontology.db*,Artifacts/internal/views.db*}",
+            "/{Users/*,private/var/root}/Library/Group Containers/group.com.apple.calendar/Calendar.sqlitedb*",
+            "/{Users/*,private/var/root}/Library/Containers/com.apple.{corerecents.recentsd/Data/Library/Recents/Recents*,Maps/Data/Maps/MapsSync_0.0.1*}",
+            "/{Users/*,private/var/root}/Library/Containers/com.apple.{TextEdit/Data/Library/Autosave Information,Stickies/Data/Library/Stickies}/**",
+            "/{Users/*,private/var/root}/Library/Application Support/{com.apple.akd/*.db*,CallHistoryDB/**,FaceTime/FaceTime.sqlite3*}",
+            "/{Users/*,private/var/root}/Library/Mail/V*/MailData/Envelope Index*",
+            "/{Users/*,private/var/root}/Library/{Caches/*/Cache.db*,**/ResourceLoadStatistics/observations.db*}",
+
+            // Applications
+            "/{Users/*,private/var/root}/Library/Application Support/{FileProvider/*/database/db*,CloudDocs/session/db/*.db*,OneDrive/**}",
+            "/{Users/*,private/var/root}/Library/Application Support/Google/DriveFS/{**/*.db*,*/metadata_sqlite_db*,Logs/*}",
+            "/{Users/*,private/var/root}/Library/Caches/com.apple.CloudTelemetry/**/cache.db*",
+            "/{Users/*,private/var/root}/Library/Containers/com.microsoft.OneDrive-mac/Data/Library/Logs/**",
+            "/{Users/*,private/var/root}/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/*.sqlite*",
+            "/{Users/*,private/var/root}/Library/Application Support/{Signal/{config.json,sql/db.sqlite*},{Slack,discord}/Local Storage/leveldb/**,Slack/storage/**}",
+            "/{Users/*,private/var/root}/Library/Containers/com.tinyspeck.slackmacgap/Data/Library/Application Support/Slack/storage/**",
+            "/{Users/*,private/var/root}/{.anydesk/**,.anydesk_ad_*/**,.iterm2/*.json,.local/share/atuin/history.db*}",
+            "/{Users/*,private/var/root}/Library/Application Support/iTerm2/{DynamicProfiles,SavedState,Scripts}/**",
+
+            // AI agents
+            "/{Users/*,private/var/root}/Library/Application Support/{Claude/*.json*,Claude/Claude Extensions/*/manifest.json,Claude/Claude Extensions Settings/*,Claude-3p/*.json,*/User/mcp.json}",
+            "/{Users/*,private/var/root}/Library/Application Support/{Claude,Codex}/**/{IndexedDB,Local Storage,Session Storage,WebStorage}/**",
+            "/{Users/*,private/var/root}/{.ollama/{history,logs/*},.lmstudio/{conversations,server-logs}/**,Library/Application Support/Ollama/db.sqlite*}",
+            "/{Users/*,private/var/root}/{.openclaw/{*,cron/**,skills/**,credentials/**,devices/**,identity/**},.hermes/{*.json,*.yaml,logs/*},.local/share/opencode/auth.json}",
+            "/{Users/*,private/var/root}/{.gemini/*.json,.copilot/{*.json,hooks/**,logs/**},.config/opencode/*,.config/container/config.toml}",
+
+            // Browsers
+            "/{Users/*,private/var/root}/Library/Application Support/**/{History,Cookies,Login Data,Web Data,Bookmarks,Local State,Preferences}*",
+            "/{Users/*,private/var/root}/Library/Application Support/**/Local Extension Settings/**",
+            "**/Library/*Support/Google/Chrome/*/{*,Extensions/**}",
+            "**/{places,downloads}.sqlite*",
+            "/{Users/*,private/var/root}/Library/Application Support/Firefox/Profiles/*/*",
+        };
+
+        internal static readonly string[] LinuxPatterns =
+        {
+            // Links in /etc/alternatives lead to large programs
+            "/etc/{*,[!a]*/**,a[!l]*/**}",
+
+            // Logs and logins
+            "/{var,run}/log/**",
+            "/run/utmp",
+            "/run/systemd/{sessions,users}/*",
+            "/var/lib/{lastlog,wtmpdb}/*",
+
+            // Persistence
+            "/var/spool/{at,cron,anacron}/**",
+            "/{usr/lib,usr/local/lib,run,lib}/systemd/{system,user,transient,portables,system.attached,*generator*,system-sleep,system-shutdown}/**",
+            "/run/user/*/systemd/{transient,generator*}/**",
+            "/{usr/lib,usr/local/lib,run,lib}/{modprobe.d,modules-load.d,tmpfiles.d,udev/rules.d,userdb,credstore*,systemd/resolve/static.d}/**",
+            "/{usr/lib,lib}/udev/*",
+            "/run/credentials/**",
+            "/var/lib/systemd/{linger,home,timers,pstore}/**",
+            "/var/lib/systemd/credential.secret",
+            "/var/lib/capsules/*/.config/**",
+            "/usr/share/{dbus-1,polkit-1}/**",
+            "/usr/lib/NetworkManager/dispatcher.d/**",
+            "/usr/lib*/**/{pam_*,libnss_*,ld-*,.*}.so*",
+            "/usr/{bin,share}/.*/**",
+            "/usr/lib/{**/dnf-plugins,yum-plugins,dracut}/**",
+            "/**/{site,dist}-packages/*.pth",
+            "/**/{site,user}customize.py",
+            "/**/.git/hooks/*",
+
+            // Processes, kernel and network
+            "/proc/*/{cmdline,environ,maps,status,stat,stack}",
+            "/proc/1/net/{tcp,udp,unix,arp}*",
+            "/proc/{modules,mounts}",
+            "/proc/sys/kernel/{tainted,core_pattern,modprobe}",
+            "/proc/sys/fs/binfmt_misc/*",
+            "/run/*.{pid,lock}",
+            "/sys/fs/pstore/*",
+            "/sys/kernel/security/{tpm0/binary_bios_measurements,integrity/ima/*_runtime_measurements}",
+            "/boot/{**/grub.cfg,loader/entries/*,efi/EFI/**/*.efi}",
+
+            // Devices
+            "/run/{udev/data,udisks2}/*",
+            "/proc/bus/input/devices",
+            "/sys/devices/**/usb*/**/{idVendor,idProduct,serial,manufacturer,product}",
+            "/var/lib/{bluetooth,udisks2,upower}/**",
+            "/{home/**,root}/.cache/obexd/**",
+
+            // Packages
+            "/var/lib/dpkg/{status,info/*.{preinst,postinst,md5sums}}",
+            "/{var/lib/rpm,usr/lib/sysimage/rpm,usr/lib/sysimage/libdnf5}/**",
+            "/var/lib/dnf/history.sqlite*",
+            "/{lib,usr/lib}/apk/db/installed",
+            "/var/lib/pacman/local/*/{desc,install,mtree}",
+            "/var/lib/snapd/{state.json,sequence/*}",
+            "/{var/lib,home/**/.local/share}/flatpak/overrides/*",
+            "/{,sysroot/}ostree/deploy/*/deploy/{*.origin,*/etc/**}",
+
+            // Services
+            "/var/lib/{NetworkManager,cloud,tailscale,dhcp,dhclient,samba/private,sss/db,sss/secrets,polkit-1}/**",
+            "/run/cloud-init/*.log",
+            "/var/lib/{amazon/ssm,waagent/custom-script/download,waagent/run-command/download,GuestConfig/*_logs}/**",
+            "/var/lib/google_osconfig_agent/*.state",
+            "/var/opt/{azcmagent/log/*,microsoft/scx/tmp/**}",
+            "/var/lib/{postgresql,pgsql}/.*history*",
+            "/var/lib/zerotier-one/*.conf",
+            "/var/www/**/*.{php,phtml,phar,cgi,pl}",
+            "/{var/lib/tomcat*/webapps/**/*.{war,jsp},var/cache/tomcat*/Catalina/**}",
+            "/var/cache/cups/**",
+            "/{tmp,var/tmp,dev/shm}/**",
+
+            // Containers
+            "/var/lib/docker/{containers/*/*.json,image/*/repositories.json,image/*/layerdb/mounts/*/*}",
+            "/run/containerd/io.containerd.runtime.v2.task/*/*/config.json",
+            "/var/lib/containerd/io.containerd.metadata.v1.bolt/meta.db",
+            "/{var/lib,home/**/.local/share}/containers/storage/overlay-containers/*/userdata/config.json",
+            "/run/user/*/containers/auth.json",
+            "/var/lib/kubelet/{config.yaml,pki/**,pods/*/volumes/kubernetes.io~projected/**}",
+            "/var/lib/rancher/{*/server/manifests/**,*/agent/pod-manifests/**,k3s/server/token}",
+
+            // Secrets and planted agent instructions
+            "/**/{.env*,wp-config.php,.htpasswd,*.keytab,*.tfstate,*.kdbx}",
+            "/**/{.credentials,.credentials_rsaparams,.runner,_diag/Runner_*,_diag/Worker_*}",
+            "/**/.{claude,gemini,cursor,vscode}/{settings*.json,tasks.json,mcp.json,*.js,*.mjs,rules/*}",
+            "/**/{.mcp.json,.cursorrules,.windsurfrules,AGENTS.md,CLAUDE.md,copilot-instructions.md}",
+
+            // Users
+            "/{home/**,root,var/lib/*,srv/**,opt/**}/.ssh/*",
+            "/{home/**,root}/.{bash,zsh,zprofile,zlogin,profile,less,netrc,pgpass,gitconfig,git-credentials,vault-token,x,tmux.conf,forward,dbshell,anydesk}*",
+            "/{home/**,root}/{.*history*,.*rc,.*_logout,.viminfo,.selected_editor,.wget-hsts}",
+            "/home/*/.identity",
+            "/{home/**,root}/.config/{systemd,autostart*,fish,gh,rclone,ngrok,goose}/**",
+            "/{home/**,root}/.config/{git/config,krdpserverrc}",
+            "/{home/**,root}/{.config/gcloud,.azure,.kube,.docker,.claude,.codex}/*",
+            "/{home/**,root}/{.aws,.gnupg,.anydesk,.vnc,.cloudflared,.vim/plugin}/**",
+            "/{home/**,root}/.local/share/{fish/fish_history*,powershell/PSReadLine/*}",
+            "/{home/**,root}/.local/{state/lesshst,share/{systemd,dbus-1,logs/RustDesk}/**}",
+            "/{home/**,root}/.mongodb/mongosh/mongosh_repl_history",
+            "/{home/**,root}/.npm/{_logs/*,_cacache/index-v5/**}",
+            "/{home/**,root}/.cargo/{.crates.toml,.crates2.json,config.toml,credentials.toml}",
+            "/home/**/{.vscode-server/data/logs/**,.vscode*/extensions/extensions.json}",
+            "/opt/screenconnect-*/**/*.log",
+
+            // Desktop
+            "/{home/**,root}/.local/share/{keyrings,kwalletd,klipper,gnome-shell,gnome-remote-desktop,RecentDocuments,gvfs-metadata,Trash/info}/**",
+            "/{home/**,root}/.local/share/kactivitymanagerd/resources/database*",
+            "/home/**/{recently-used.xbel,.zoom/logs/*}",
+
+            // AI agents
+            "/{home/**,root}/{.claude.json,.lmstudio/{conversations,server-logs,credentials}/**,.ollama/{history,logs/*}}",
+            "/{home/**,root}/.openclaw/{*,cron/**,subagents/*,workspace/**/*.md,skills/**,credentials/**,devices/**,identity/**}",
+            "/{home/**,root}/.hermes/{*.json,*.yaml,logs/*}",
+            "/{home/**,root}/.copilot/{*.json,hooks/**,logs/**}",
+            "/{home/**,root}/.local/share/opencode/auth.json",
+
+            // Browsers
+            "/home/**/{.config,snap,.var/app}/**/{History,Cookies,Login Data,Web Data,Bookmarks,Shortcuts,Top,Visited,Preferences}*",
+            "/home/*/.config/google-chrome/*/{Last*,Extensions/**}",
+            "/home/**/firefox/*/**/{*.sqlite*,*.json,*.jsonlz4,*.txt,*.db*,prefs.js}",
+        };
+
+        private static long GetSize(FileInfo file)
+        {
+            try
+            {
+                return ((file.ResolveLinkTarget(true) ?? file) as FileInfo)?.Length ?? 0;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return 0;
+            }
+        }
+
+        internal static IEnumerable<Glob> ParseGlobs(params string[] patterns)
+        {
+            return patterns.SelectMany(ExpandBraces).Select(Glob.Parse);
+        }
+
+        /// <summary>Drives such as C: which have an $MFT.</summary>
+        [SupportedOSPlatform("windows")]
+        private static IEnumerable<string> GetNtfsDrives()
+        {
+            return DriveInfo.GetDrives()
+                .Where(drive => drive.DriveType == DriveType.Fixed && drive.IsReady && drive.DriveFormat == "NTFS")
+                .Select(drive => drive.Name.TrimEnd('\\'));
+        }
+
+        /// <summary>Expands {a,b} as a shell does. Braces without a comma, such as GUIDs, are kept.</summary>
+        internal static IEnumerable<string> ExpandBraces(string pattern)
+        {
+            for (var start = 0; start < pattern.Length; start++)
+            {
+                start = SkipCharacterList(pattern, start);
+                if (pattern[start] != '{') continue;
+
+                var separators = new List<int> { start };
+                var depth = 0;
+                for (var i = start; i < pattern.Length; i++)
+                {
+                    i = SkipCharacterList(pattern, i);
+                    if (pattern[i] == '{') depth++;
+                    else if (pattern[i] == ',' && depth == 1) separators.Add(i);
+                    else if (pattern[i] == '}' && --depth == 0)
+                    {
+                        if (separators.Count == 1) break;
+                        separators.Add(i);
+                        return separators.Zip(separators.Skip(1), (from, to) =>
+                                pattern[..start] + pattern[(from + 1)..to] + pattern[(i + 1)..])
+                            .SelectMany(ExpandBraces);
+                    }
+                }
+            }
+            return new[] { pattern };
+        }
+
+        /// <summary>Returns the end of a [...] list starting at index, or index if there is none.</summary>
+        private static int SkipCharacterList(string pattern, int index)
+        {
+            return pattern[index] == '[' ? Math.Max(index, pattern.IndexOf(']', index)) : index;
         }
 
         /// <summary>

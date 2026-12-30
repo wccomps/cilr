@@ -56,9 +56,9 @@ namespace CyLR.archive
             {
                 this.source = source;
                 Length = source.CanSeek ? source.Length : 0;
-                if (Length > 0) return;
+                if (Length > 0 && Length != Environment.SystemPageSize) return;
 
-                // /proc files report no size
+                // /proc files report no size, and /sys files a whole page
                 var buffered = new MemoryStream();
                 try
                 {

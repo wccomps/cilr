@@ -63,9 +63,11 @@ namespace CyLR.upload
             var methods = new List<AuthenticationMethod>();
             if (arguments.SshKeyPath != null)
             {
-                var key = arguments.SshCertificatePath == null
-                    ? new PrivateKeyFile(arguments.SshKeyPath, arguments.SshKeyPassphrase)
-                    : new PrivateKeyFile(arguments.SshKeyPath, arguments.SshKeyPassphrase, arguments.SshCertificatePath);
+                using var keyFile = ConfigOptions.Open(arguments.SshKeyPath);
+                using var certificate = arguments.SshCertificatePath == null ? null : ConfigOptions.Open(arguments.SshCertificatePath);
+                var key = certificate == null
+                    ? new PrivateKeyFile(keyFile, arguments.SshKeyPassphrase)
+                    : new PrivateKeyFile(keyFile, arguments.SshKeyPassphrase, certificate);
                 methods.Add(new PrivateKeyAuthenticationMethod(arguments.UserName, key));
             }
             if (!string.IsNullOrEmpty(arguments.UserPassword))

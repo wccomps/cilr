@@ -63,6 +63,15 @@ namespace CyLRTests
         }
 
         [Fact]
+        public void TestMaxSize()
+        {
+            Assert.Equal(5L << 30, new Arguments(new string[0]).MaxFileSize);
+            Assert.Equal(10 << 20, new Arguments(new[] {"--max-size", "10"}).MaxFileSize);
+            Assert.Equal(long.MaxValue, new Arguments(new[] {"--max-size", "0"}).MaxFileSize);
+            Assert.Throws<ArgumentException>(() => new Arguments(new[] {"--max-size", "-1"}));
+        }
+
+        [Fact]
         public void TestInvalidParameter()
         {
             Assert.Throws<ArgumentException>(

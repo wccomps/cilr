@@ -61,11 +61,13 @@ namespace CyLRTests.archive
                 new ArchiveFile("shrunk", new MisreportedStream(10), Timestamp),
                 new ArchiveFile("grown", new MisreportedStream(2), Timestamp),
                 new ArchiveFile("no size", new MisreportedStream(0), Timestamp),
+                new ArchiveFile("page size", new MisreportedStream(Environment.SystemPageSize), Timestamp),
                 new ArchiveFile("last", new MemoryStream(new byte[] { 9 }), Timestamp));
 
             Assert.Equal(new byte[] { 1, 2, 3, 0, 0, 0, 0, 0, 0, 0 }, contents["shrunk"]);
             Assert.Equal(new byte[] { 1, 2 }, contents["grown"]);
             Assert.Equal(new byte[] { 1, 2, 3 }, contents["no size"]);
+            Assert.Equal(new byte[] { 1, 2, 3 }, contents["page size"]);
             Assert.Equal(new byte[] { 9 }, contents["last"]);
             Assert.Contains("shrunk", Assert.Single(errors).Message);
         }

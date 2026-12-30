@@ -17,11 +17,13 @@ namespace CyLR
         private static int Main(string[] args)
         {
             Arguments arguments;
+            BundledConfig bundled;
             try
             {
-                arguments = new Arguments(args);
+                bundled = BundledConfig.Read(Environment.ProcessPath);
+                arguments = new Arguments(args, bundled?.Config);
             }
-            catch (ArgumentException e)
+            catch (Exception e) when (e is ArgumentException || e is InvalidDataException)
             {
                 Console.Error.WriteLine(e.Message);
                 return 1;
@@ -82,7 +84,7 @@ namespace CyLR
 
             try
             {
-                return Run(arguments, logger);
+                return Run(arguments, bundled, logger);
             }
             finally
             {
@@ -94,13 +96,22 @@ namespace CyLR
         private static readonly Lazy<string> FallbackFolder =
             new Lazy<string>(() => Directory.CreateTempSubdirectory("cilr-").FullName);
 
+        private static string KeyName(string path)
+        {
+            return ConfigOptions.IsEmbedded(path) ? "[embedded]" : path;
+        }
+
         private static int CreateBundle(Arguments arguments)
         {
             try
             {
-                BundledConfig.Write(Environment.ProcessPath, arguments.BundlePath,
-                    File.ReadAllText(arguments.CollectionFilePath), arguments.CollectDefaults);
+                var config = ConfigOptions.Embed(File.ReadAllText(arguments.CollectionFilePath), out var hasSecrets);
+                BundledConfig.Write(Environment.ProcessPath, arguments.BundlePath, config, arguments.CollectDefaults);
                 Console.WriteLine($"Created {arguments.BundlePath}");
+                if (hasSecrets)
+                {
+                    Console.Error.WriteLine("Warning: Anyone with a copy of this file can read the passwords and keys in it. Use an account that can only upload.");
+                }
                 return 0;
             }
             catch (Exception e)
@@ -110,7 +121,7 @@ namespace CyLR
             }
         }
 
-        private static int Run(Arguments arguments, Logger logger)
+        private static int Run(Arguments arguments, BundledConfig bundled, Logger logger)
         {
             
             // Enumerate arguments
@@ -130,11 +141,12 @@ namespace CyLR
             logger.debug(String.Format("Argument {0} is set to {1}", "EnableVerboseConsole", arguments.EnableVerboseConsole));
             logger.debug(String.Format("Argument {0} is set to {1}", "Usnjrnl", arguments.Usnjrnl));
             logger.debug(String.Format("Argument {0} is set to {1}", "ForceNative", arguments.ForceNative));
+            logger.debug(String.Format("Argument {0} is set to {1}", "MaxFileSize", arguments.MaxFileSize));
             logger.debug(String.Format("Argument {0} is set to {1}", "DryRun", arguments.DryRun));
             logger.debug(String.Format("Argument {0} is set to {1}", "CollectionFiles", String.Join(", ", arguments.CollectionFiles ?? new List<string>())));
 
             logger.debug($"Archive format is {arguments.Format}, legacy zip encryption {arguments.LegacyZip}");
-            logger.debug($"SSH key is {arguments.SshKeyPath}, certificate {arguments.SshCertificatePath}, legacy algorithms {arguments.LegacySsh}");
+            logger.debug($"SSH key is {KeyName(arguments.SshKeyPath)}, certificate {KeyName(arguments.SshCertificatePath)}, legacy algorithms {arguments.LegacySsh}");
             logger.debug($"S3 bucket is {arguments.S3Bucket}, prefix {arguments.S3Prefix}, region {arguments.S3Region}, endpoint {arguments.S3Endpoint}");
 
             var additionalPaths = new List<string>();
@@ -153,8 +165,12 @@ namespace CyLR
             try
             {
                 logger.info("Gathering paths to collect");
-                paths = CollectionPaths.GetPaths(arguments, additionalPaths, arguments.Usnjrnl, logger,
-                    BundledConfig.Read(Environment.ProcessPath));
+                paths = CollectionPaths.GetPaths(arguments, additionalPaths, arguments.Usnjrnl, logger, bundled);
+                if (bundled != null)
+                {
+                    // Its config may contain credentials
+                    paths.RemoveAll(path => Platform.PathComparer.Equals(path, Environment.ProcessPath));
+                }
                 logger.info(String.Format("{0} paths identified for collection", paths.Count));
             }
             catch (Exception e)

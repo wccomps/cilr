@@ -21,7 +21,7 @@ namespace CyLR
             },
             {
                 "-c",
-                "Optional argument to provide custom list of artifact files and directories (one entry per line). NOTE: Please see CUSTOM_PATH_TEMPLATE.txt for sample.\nUsage: -c <path to config file>"
+                "Optional argument to provide custom list of artifact files and directories (one entry per line). The file can also set options, such as the upload server. NOTE: Please see CUSTOM_PATH_TEMPLATE.txt for sample.\nUsage: -c <path to config file>"
             },
             {
                 "-d",
@@ -109,11 +109,15 @@ namespace CyLR
             },
             {
                 "--bundle",
-                "Instead of collecting, writes a copy of cilr which uses the file given with -c or -d by default.\nUsage: -c <path to config file> --bundle <new executable>"
+                "Instead of collecting, writes a copy of cilr which uses the file given with -c or -d by default, including its options. Key and password files named in it are copied into the executable, where anyone with the file can read them.\nUsage: -c <path to config file> --bundle <new executable>"
             },
             {
                 "--installer",
                 "Enables collecting %SYSTEMROOT%\\Installer, which can be many gigabytes. Windows only."
+            },
+            {
+                "--max-size",
+                "Skips files larger than this many megabytes, and logs a warning. Paths of type force are always collected. 0 means no limit. Defaults to 5120.\nUsage: --max-size <megabytes>"
             },
             {
                 "--dry-run",
@@ -178,6 +182,7 @@ namespace CyLR
         public readonly string S3SessionToken;
         public readonly bool LegacyZip;
         public readonly bool Installer;
+        public readonly long MaxFileSize = 5120L << 20;
         public readonly string BundlePath;
         public readonly string UserName = string.Empty;
         public readonly string UserPassword = string.Empty;
@@ -193,10 +198,11 @@ namespace CyLR
         public readonly bool EnableVerboseConsole = false;
         public readonly bool DisableLogging = false;
 
-        public Arguments(IEnumerable<string> args)
+        /// <param name="bundledConfig">Path file to take options from if none is given, or null.</param>
+        public Arguments(IEnumerable<string> args, string bundledConfig = null)
         {
             ForceNative = !Platform.SupportsRawAccess(); //default this to whether or not the platform supports raw access
-            var argEnum = args.GetEnumerator();
+            IEnumerator<string> argEnum = ConfigOptions.Merge(args, bundledConfig).GetEnumerator();
             string format = null;
             var fileNameGiven = false;
             while (!HelpRequested && argEnum.MoveNext())
@@ -304,6 +310,15 @@ namespace CyLR
                         Installer = true;
                         break;
 
+                    case "--max-size":
+                        var maxSize = argEnum.GetArgumentParameter();
+                        if (!uint.TryParse(maxSize, out var megabytes))
+                        {
+                            throw new ArgumentException($"Invalid maximum size '{maxSize}', expected a number of megabytes.");
+                        }
+                        MaxFileSize = megabytes == 0 ? long.MaxValue : (long)megabytes << 20;
+                        break;
+
                     case "--no-cleanup":
                     case "--no-sftpcleanup":
                         SFTPCleanUp = false;
@@ -384,12 +399,13 @@ namespace CyLR
                     UserPassword = Environment.GetEnvironmentVariable("CILR_SFTP_PASSWORD") ?? string.Empty;
                 }
                 SshKeyPassphrase = SshKeyPassphrase ?? Environment.GetEnvironmentVariable("CILR_KEY_PASSPHRASE");
-                if (UseSftp && (string.IsNullOrEmpty(UserName) || string.IsNullOrEmpty(SFTPServer)
+                // The rest can be given when running the bundle
+                if (UseSftp && BundlePath == null && (string.IsNullOrEmpty(UserName) || string.IsNullOrEmpty(SFTPServer)
                     || (string.IsNullOrEmpty(UserPassword) && string.IsNullOrEmpty(SshKeyPath))))
                 {
                     throw new ArgumentException("SFTP requires -u, -s, and either a password (-p, -pf) or a key (-k).  Please try again.");
                 }
-                foreach (var path in new[] { SshKeyPath, SshCertificatePath }.Where(path => path != null))
+                foreach (var path in new[] { SshKeyPath, SshCertificatePath }.Where(path => path != null && !ConfigOptions.IsEmbedded(path)))
                 {
                     if (!File.Exists(path)) throw new ArgumentException($"Could not find file '{path}'.");
                 }
@@ -429,7 +445,7 @@ namespace CyLR
                 {
                     throw new ArgumentException("--bundle requires a config file with -c or -d.");
                 }
-                if (UseSftp)
+                if (UseSftp && SFTPServer.Length > 0)
                 {
                     ParseServer(SFTPServer);
                 }
@@ -463,7 +479,7 @@ namespace CyLR
             }
         }
 
-        private static string ReadFirstLine(string path)
+        internal static string ReadFirstLine(string path)
         {
             try
             {

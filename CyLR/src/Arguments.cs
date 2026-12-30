@@ -8,7 +8,7 @@ namespace CyLR
 {
     public class Arguments
     {
-        private const string BaseHelpMessage = "cilr Version {0}\n\nUsage: {1} [Options]... [Files]...\n\nThe cilr tool collects forensic artifacts from hosts with NTFS file systems quickly, securely and minimizes impact to the host.\n\nThe available options are:";
+        private const string BaseHelpMessage = "CILR Version {0}\n\nUsage: {1} [Options]... [Files]...\n\nThe CILR tool collects forensic artifacts from hosts with NTFS file systems quickly, securely and minimizes impact to the host.\n\nThe available options are:";
         private static readonly Dictionary<string, string> HelpTopics = new Dictionary<string, string>
         {
             {
@@ -25,7 +25,7 @@ namespace CyLR
             },
             {
                 "-d",
-                "Same as '-c' but will collect default paths included in cilr in addition to those specified in the provided config file.\nUsage: -d <path to config file>"
+                "Same as '-c' but will collect default paths included in CILR in addition to those specified in the provided config file.\nUsage: -d <path to config file>"
             },
             {
                 "-u",
@@ -109,7 +109,7 @@ namespace CyLR
             },
             {
                 "--bundle",
-                "Instead of collecting, writes a copy of cilr which uses the file given with -c or -d by default, including its options. Key and password files named in it are copied into the executable, where anyone with the file can read them.\nUsage: -c <path to config file> --bundle <new executable>"
+                "Instead of collecting, writes a copy of CILR which uses the file given with -c or -d by default, including its options. Key and password files named in it are copied into the executable, where anyone with the file can read them.\nUsage: -c <path to config file> --bundle <new executable>"
             },
             {
                 "--installer",

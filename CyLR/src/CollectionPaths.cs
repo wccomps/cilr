@@ -364,7 +364,7 @@ namespace CyLR
                 logger.warn($"{unreadable} folders could not be read, the collection may be incomplete.");
                 if (OperatingSystem.IsMacOS())
                 {
-                    logger.warn("Folders reported as 'Operation not permitted' are blocked by macOS even for root. Give Full Disk Access to cilr and to the application or management agent starting it. System Integrity Protection keeps some folders unreadable regardless.");
+                    logger.warn("Folders reported as 'Operation not permitted' are blocked by macOS even for root. Give Full Disk Access to CILR and to the application or management agent starting it. System Integrity Protection keeps some folders unreadable regardless.");
                 }
             }
             logger.info(String.Format("Scanned {0} paths", num_paths_scanned));

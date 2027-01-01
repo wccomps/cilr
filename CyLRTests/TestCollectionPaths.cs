@@ -202,6 +202,47 @@ namespace CyLRTests
                 @"AppData\Local\Temp\QuickAssist\EBWebView\Default\History",
                 @"AppData\LocalLow\Microsoft\CryptnetUrlCache\MetaData\A",
                 @"AppData\Local\Google\Chrome\User Data\Default\Sessions\Tabs_1",
+                @"AppData\Local\Google\Chrome\User Data\Default\Secure Preferences",
+                @"AppData\Local\Google\Chrome\User Data\Default\Account Web Data",
+                @"AppData\Local\Google\Chrome\User Data\Default\Login Data For Account",
+                @"AppData\Local\Google\Chrome\User Data\Default\DIPS",
+                @"AppData\Local\Google\Chrome\User Data\Default\Favicons",
+                @"AppData\Local\Google\Chrome\User Data\Default\Shortcuts",
+                @"AppData\Local\Google\Chrome\User Data\Default\Top Sites",
+                @"AppData\Local\Google\Chrome\User Data\Default\Visited Links",
+                @"AppData\Local\Google\Chrome\User Data\Default\Media History",
+                @"AppData\Local\Google\Chrome\User Data\Default\Network Action Predictor",
+                @"AppData\Local\Google\Chrome\User Data\Default\DownloadMetadata",
+                @"AppData\Local\Google\Chrome\User Data\Default\Extension Cookies",
+                @"AppData\Local\Google\Chrome\User Data\Default\Network\Trust Tokens",
+                @"AppData\Local\Google\Chrome\User Data\Default\WebStorage\QuotaManager",
+                @"AppData\Local\Google\Chrome\User Data\Default\Sync Data\SyncData.sqlite3",
+                @"AppData\Local\Google\Chrome\User Data\Default\Current Session",
+                @"AppData\Local\Google\Chrome\User Data\Default\Local Extension Settings\abcdef\000003.log",
+                @"AppData\Local\Google\Chrome\User Data\Snapshots\130.0.0.0\Default\History",
+                @"AppData\Roaming\360se6\User Data\Default\History",
+                @"AppData\Local\Palo Alto Networks\PrismaAccessBrowser\User Data Backup\Default\History",
+                @"AppData\Local\Microsoft\Edge\User Data\Default\Collections\collectionsSQLite",
+                @"AppData\Local\Microsoft\Edge\User Data\Default\WebAssistDatabase",
+                @"AppData\Local\Packages\TheBrowserCompany.Arc_ttt1ap7aakyb4\LocalCache\Local\Arc\StorableSidebar.json",
+                @"AppData\Roaming\Opera Software\Opera Stable\Default\Secure Preferences",
+                @"AppData\Roaming\Opera Software\Opera Stable\Default\Sessions\Tabs_1",
+                @"AppData\Roaming\Opera Software\Opera Stable\Default\Network\TransportSecurity",
+                @"AppData\Roaming\Mozilla\Firefox\profiles.ini",
+                @"AppData\Roaming\librewolf\Profiles\abc.default-release\places.sqlite",
+                @"AppData\Roaming\Waterfox\Profiles\abc.default-release\places.sqlite",
+                @"AppData\Roaming\zen\Profiles\abc.default\places.sqlite",
+                @"AppData\Roaming\Floorp\Profiles\abc.default-release\places.sqlite",
+                @"AppData\Roaming\Mullvad\MullvadBrowser\Profiles\abc.default-release\places.sqlite",
+                @"AppData\Roaming\Moonchild Productions\Pale Moon\Profiles\abc.default\places.sqlite",
+                @"AppData\Roaming\Moonchild Productions\Basilisk\Profiles\abc.default\places.sqlite",
+                @"AppData\Roaming\Basilisk-Dev\Basilisk\Profiles\abc.default\places.sqlite",
+                @"Desktop\Tor Browser\Browser\TorBrowser\Data\Browser\profile.default\places.sqlite",
+                @"AppData\Local\Microsoft\Internet Explorer\Recovery\High\Active\a.dat",
+                @"AppData\Roaming\Microsoft\Internet Explorer\Quick Launch\a.lnk",
+                @"AppData\Local\Microsoft\Windows\History\History.IE5\index.dat",
+                @"AppData\Local\Microsoft\Windows\INetCookies\a.cookie",
+                @"AppData\Local\Packages\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\AC\MicrosoftEdge\User\Default\DataStore\Data\nouser1\120712-0049\DBStore\spartan.edb",
                 @"AppData\Local\Dropbox\instance1\sync.db-wal",
                 @".vscode\cli\code_tunnel.json",
                 @".azure\commands\a.log",
@@ -235,6 +276,7 @@ namespace CyLRTests
             Assert.False(IsMatch(CollectionPaths.WindowsUserPatterns(profile), $@"{profile}\.claude\projects\a\1.jsonl"));
             Assert.False(IsMatch(CollectionPaths.WindowsUserPatterns(profile), $@"{profile}\AppData\Local\Microsoft\Outlook\a.ost"));
             Assert.False(IsMatch(CollectionPaths.WindowsUserPatterns(profile), $@"{profile}\AppData\Local\Google\DriveFS\123\content_cache\d1\d2\3"));
+            Assert.False(IsMatch(CollectionPaths.WindowsUserPatterns(profile), $@"{profile}\AppData\Roaming\Thunderbird\Profiles\abc.default\ImapMail\INBOX"));
         }
 
         [Theory]
@@ -253,6 +295,12 @@ namespace CyLRTests
         [InlineData(@"C:\inetpub\logs\LogFiles\W3SVC1\u_ex.log")]
         [InlineData(@"C:\$Recycle.Bin\S-1-5-21\$IABC.txt")]
         [InlineData(@"D:\$Recycle.Bin\S-1-5-21\$IABC.txt")]
+        [InlineData(@"C:\System Volume Information\Syscache.hve")]
+        [InlineData(@"C:\System Volume Information\Syscache.hve.LOG1")]
+        [InlineData(@"C:\System Volume Information\{3808876b-c176-4e48-b7ae-04046e6cc752}")]
+        [InlineData(@"D:\System Volume Information\{a1b2c3d4-e5f6-7890-abcd-ef1234567890}{3808876b-c176-4e48-b7ae-04046e6cc752}")]
+        [InlineData(@"C:\System Volume Information\SPP\SppCbsHiveStore\{a1b2c3d4-e5f6-7890-abcd-ef1234567890}_0001")]
+        [InlineData(@"C:\System Volume Information\IndexerVolumeGuid", false)]
         [InlineData(@"C:\ProgramData\Microsoft\Windows\WER\ReportArchive\a\Report.wer")]
         [InlineData(@"C:\ProgramData\ScreenConnect Client (1a2b)\user.config")]
         [InlineData(@"C:\Program Files (x86)\TeamViewer\Connections_incoming.txt")]
@@ -301,7 +349,57 @@ namespace CyLRTests
         [InlineData("/Users/a/Library/Containers/b/Data/Library/Preferences/b.plist")]
         [InlineData("/Users/a/Library/Application Support/Google/Chrome/Profile 1/History")]
         [InlineData("/Users/a/Library/Application Support/Google/Chrome/Default/Extensions/b/1/manifest.json")]
+        [InlineData("/Users/a/Library/Application Support/Microsoft Edge/Default/Secure Preferences")]
+        [InlineData("/Users/a/Library/Application Support/Microsoft Edge/Default/Account Web Data")]
+        [InlineData("/Users/a/Library/Application Support/Microsoft Edge/Default/DIPS")]
+        [InlineData("/Users/a/Library/Application Support/Microsoft Edge/Default/Extensions/b/1/manifest.json")]
+        [InlineData("/Users/a/Library/Application Support/BraveSoftware/Brave-Browser/Default/Sessions/Tabs_1")]
+        [InlineData("/Users/a/Library/Application Support/BraveSoftware/Brave-Browser/Default/Network/TransportSecurity")]
         [InlineData("/Users/a/Library/Application Support/Firefox/Profiles/b/places.sqlite-wal")]
+        [InlineData("/Users/a/Library/Application Support/Firefox/profiles.ini")]
+        [InlineData("/Users/a/Library/Application Support/Firefox/Profiles/b/bookmarkbackups/bookmarks.jsonlz4")]
+        [InlineData("/Users/a/Library/Application Support/Firefox/Profiles/b/sessionstore-backups/recovery.jsonlz4")]
+        [InlineData("/Users/a/Library/Application Support/Firefox/Profiles/b/compatibility.ini")]
+        [InlineData("/Users/a/Library/Saved Application State/com.apple.Terminal.savedState/data.data")]
+        [InlineData("/Users/a/Library/Saved Application State/com.apple.Terminal.savedState/window_1.data")]
+        [InlineData("/private/var/root/Library/Saved Application State/com.apple.Terminal.savedState/windows.plist")]
+        [InlineData("/private/var/db/diagnostics/timesync/0000000000000001.timesync")]
+        [InlineData("/private/var/db/uuidtext/01/23456789ABCDEF")]
+        [InlineData("/System/Library/CoreServices/SystemVersion.plist")]
+        [InlineData("/System/Volumes/Preboot/1234/System/Library/CoreServices/AdminUserRecoveryInfo.plist")]
+        [InlineData("/System/Volumes/Preboot/1234/CryptoUserInfo.plist")]
+        [InlineData("/System/Library/ScriptingAdditions/a.osax/Contents/Info.plist")]
+        [InlineData("/Library/ScriptingAdditions/a.osax/Contents/MacOS/a")]
+        [InlineData("/Users/a/Library/ScriptingAdditions/b.osax")]
+        [InlineData("/private/var/nobody/Library/LaunchAgents/com.evil.plist")]
+        [InlineData("/private/var/nobody/Library/Saved Application State/com.apple.Terminal.savedState/data.data")]
+        [InlineData("/private/var/db/powerlog/Library/BatteryLife/CurrentPowerlog.PLSQL")]
+        [InlineData("/private/var/db/powerlog/Library/BatteryLife/Archives/powerlog_2026.PLSQL.gz")]
+        [InlineData("/private/var/wireless/Library/Databases/DataUsage.sqlite-wal")]
+        [InlineData("/Users/a/.Trash/deleted.txt")]
+        [InlineData("/Volumes/USB/.Trashes/501/deleted.txt")]
+        [InlineData("/Users/a/Library/Mail/V10/1234/INBOX.mbox/Messages/1.emlx")]
+        [InlineData("/Users/a/Library/Containers/com.apple.mail/Data/Library/Mail/V10/MailData/Accounts.plist")]
+        [InlineData("/Users/a/.local/share/powershell/PSReadLine/ConsoleHost_history.txt")]
+        [InlineData("/Users/a/.config/fish/config.fish")]
+        [InlineData("/Users/a/.config/github-copilot/hosts.json")]
+        [InlineData("/Users/a/Library/Application Support/Code/User/settings.json")]
+        [InlineData("/Users/a/Library/Application Support/Cursor/User/globalStorage/state.vscdb")]
+        [InlineData("/Users/a/Library/Logs/Kiro/main.log")]
+        [InlineData("/Users/a/.vscode-server/extensions/extensions.json")]
+        [InlineData("/Users/a/Library/Application Support/Claude/local-agent-mode/session.jsonl")]
+        [InlineData("/Users/a/Library/Logs/Claude/mcp.log")]
+        [InlineData("/Users/a/Library/Application Support/goose/sessions.db")]
+        [InlineData("/Users/a/.config/amp/settings.json")]
+        [InlineData("/Users/a/.factory/auth.json")]
+        [InlineData("/Users/a/.moltbot/config.json")]
+        [InlineData("/Users/a/Library/Application Support/Google/Chrome/Default/File System/000/p/00/00000000")]
+        [InlineData("/Users/a/Library/Caches/Google/Chrome/Default/Cache/Cache_Data/f_000001")]
+        [InlineData("/Users/a/Library/Caches/BraveSoftware/Brave-Browser/Default/Cache/data_0")]
+        [InlineData("/Users/a/Library/Caches/Microsoft Edge/Default/Cache/data_0")]
+        [InlineData("/Users/a/Library/Caches/Firefox/Profiles/abc/cache2/entries/123")]
+        [InlineData("/Users/a/Library/Caches/com.apple.Safari/Cache.db")]
+        [InlineData("/Users/a/Library/Containers/com.apple.Safari/Data/Library/Caches/com.apple.Safari/fsCachedData/1")]
         [InlineData("/usr/local/a/b.plist")]
         [InlineData("/Users/a/Library/Application Support/b/c.plist")]
         [InlineData("/System/Volumes/Data/a/b.plist")]
@@ -329,7 +427,8 @@ namespace CyLRTests
         [InlineData("/Users/a/Library/CloudStorage/OneDrive-b/report.docx", false)]
         [InlineData("/Users/a/Library/Application Support/Claude/vm_bundles/a/b.img", false)]
         [InlineData("/Users/a/.openclaw/agents/a/sessions/1.jsonl", false)]
-        [InlineData("/private/var/db/diagnostics/Persist/1.tracev3", false)]
+        [InlineData("/Users/a/Library/Saved Application State/com.apple.TextEdit.savedState/other.bin", false)]
+        [InlineData("/private/var/db/diagnostics/Persist/1.tracev3")]
         public void TestMacPatterns(string path, bool collected = true)
         {
             Assert.Equal(collected, IsMatch(CollectionPaths.MacPatterns, path));
@@ -355,9 +454,47 @@ namespace CyLRTests
         [InlineData("/var/lib/jenkins/.ssh/id_rsa")]
         [InlineData("/root/.viminfo")]
         [InlineData("/home/a/.config/microsoft-edge/Profile 1/Network/Cookies")]
+        [InlineData("/home/a/.config/google-chrome/Local State")]
+        [InlineData("/home/a/.config/google-chrome/Default/Secure Preferences")]
+        [InlineData("/home/a/.config/google-chrome/Default/Account Web Data")]
+        [InlineData("/home/a/.config/google-chrome/Default/DIPS")]
+        [InlineData("/home/a/.config/BraveSoftware/Brave-Browser/Default/Sessions/Tabs_1")]
+        [InlineData("/home/a/.config/BraveSoftware/Brave-Browser/Default/Extensions/b/1/manifest.json")]
+        [InlineData("/home/a/.config/BraveSoftware/Brave-Browser/Default/Local Extension Settings/b/000003.log")]
+        [InlineData("/home/a/.config/BraveSoftware/Brave-Browser/Default/Network/TransportSecurity")]
         [InlineData("/home/a/snap/chromium/common/chromium/Default/History-journal")]
         [InlineData("/home/a/.mozilla/firefox/b.default-release/places.sqlite-wal")]
         [InlineData("/home/a/.config/mozilla/firefox/b/key4.db")]
+        [InlineData("/root/.config/google-chrome/Default/History")]
+        [InlineData("/root/.mozilla/firefox/b.default/places.sqlite")]
+        [InlineData("/home/a/.config/google-chrome/Default/Affiliation Database")]
+        [InlineData("/home/a/.config/microsoft-edge/Default/WebAssistDatabase")]
+        [InlineData("/home/a/.config/google-chrome/Default/File System/000/p/00/00000000")]
+        [InlineData("/home/a/.mozilla/firefox/b.default/downloads.rdf")]
+        [InlineData("/home/a/.local/share/Steam/config/htmlcache/Default/History")]
+        [InlineData("/home/a/.local/share/konqueror/konq_history")]
+        [InlineData("/home/a/.kde/share/config/konquerorrc")]
+        [InlineData("/home/a/.cache/google-chrome/Default/Cache/Cache_Data/f_000001")]
+        [InlineData("/home/a/.var/app/com.brave.Browser/cache/BraveSoftware/Brave-Browser/Default/Cache/data_0")]
+        [InlineData("/home/a/snap/chromium/common/chromium/Default/Cache/data_0")]
+        [InlineData("/home/a/.rhosts")]
+        [InlineData("/home/a/.mail_aliases")]
+        [InlineData("/home/a/.login_conf")]
+        [InlineData("/home/a/.ngrok2/ngrok.yml")]
+        [InlineData("/home/a/.thunderbird/abc.default/ImapMail/INBOX")]
+        [InlineData("/home/a/.nx/config/player.cfg")]
+        [InlineData("/home/a/.claude.json.backup")]
+        [InlineData("/home/a/.claude/projects/repo/1.jsonl")]
+        [InlineData("/home/a/.codex/sessions/2026/1.jsonl")]
+        [InlineData("/home/a/.local/share/opencode/opencode.db")]
+        [InlineData("/home/a/.local/state/opencode/state.json")]
+        [InlineData("/home/a/.local/share/Block/goose/sessions.db")]
+        [InlineData("/home/a/.config/amp/settings.json")]
+        [InlineData("/home/a/.config/github-copilot/hosts.json")]
+        [InlineData("/home/a/.config/Code/User/globalStorage/github.copilot-chat/state.json")]
+        [InlineData("/home/a/.config/Cursor/User/globalStorage/state.vscdb")]
+        [InlineData("/home/a/.factory/auth.json")]
+        [InlineData("/home/a/.moltbot/config.json")]
         [InlineData("/opt/app/.env")]
         [InlineData("/var/log/.hidden/a")]
         [InlineData("/var/lib/systemd/linger/a")]

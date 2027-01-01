@@ -391,6 +391,7 @@ namespace CyLR
                 systemDrive + @"\inetpub\logs\LogFiles\**",
                 systemDrive + @"\inetpub\wwwroot\**\{*.as?x,web.config}",
                 @"*:\$Recycle.Bin\**\$I*",
+                @"*:\System Volume Information\{Syscache.hve*,*{3808876b-c176-4e48-b7ae-04046e6cc752},SPP\**}",
 
                 // Kept after an upgrade
                 systemDrive + @"\Windows.old\Windows\inf\setupapi*.log",
@@ -487,13 +488,22 @@ namespace CyLR
                 profile + @"\AppData\Roaming\Notepad++\{session.xml,backup\*}",
 
                 // Browsers
-                profile + @"\AppData\Local\**\User Data\**\{History,Cookies,Login Data,Web Data,Bookmarks,Local State,Preferences}*",
-                profile + @"\AppData\Local\**\User Data\*\Extensions\*\*\manifest.json",
-                profile + @"\AppData\Local\**\User Data\*\{Sessions\*,Network\{TransportSecurity,Network Persistent State,Reporting and NEL}*}",
-                profile + @"\AppData\Local\**\User Data\*\IndexedDB\https_{chatgpt.com,claude.ai,gemini.google.com}_0.indexeddb.leveldb\*",
+                profile + @"\AppData\{Local,Roaming}\**\User Data*\**\{History,Cookies,Login Data,Web Data,Account Web Data,Bookmarks,Local State,Preferences,Secure Preferences,Favicons,Shortcuts,Top Sites,Visited Links,Media History,Network Action Predictor,DownloadMetadata,DIPS,Extension Cookies,Trust Tokens,QuotaManager,SyncData.sqlite3}*",
+                profile + @"\AppData\{Local,Roaming}\**\User Data*\**\{Current Session,Current Tabs,Last Session,Last Tabs}",
+                profile + @"\AppData\{Local,Roaming}\**\User Data*\**\Extensions\*\*\manifest.json",
+                profile + @"\AppData\{Local,Roaming}\**\User Data*\**\{Sessions\*,Local Extension Settings\**,Network\{TransportSecurity,Network Persistent State,Reporting and NEL}*}",
+                profile + @"\AppData\{Local,Roaming}\**\User Data*\**\IndexedDB\https_{chatgpt.com,claude.ai,gemini.google.com}_0.indexeddb.leveldb\*",
+                profile + @"\AppData\Local\Microsoft\Edge*\User Data\**\Collections\collectionsSQLite*",
+                profile + @"\AppData\Local\Microsoft\Edge*\User Data\**\WebAssistDatabase*",
+                profile + @"\AppData\Local\Packages\TheBrowserCompany.Arc_*\LocalCache\Local\Arc\{Storable*.json,com*.plist}",
                 profile + @"\AppData\Local\Temp\QuickAssist\EBWebView\Default\{History*,Secure Preferences,Network Action Predictor*,Network\DIPS*,Session Storage\*}",
-                profile + @"\AppData\Roaming\Opera Software\**\{History,Cookies,Login Data,Web Data,Bookmarks,Local State,Preferences}*",
-                profile + @"\AppData\Roaming\Mozilla\Firefox\Profiles\**",
+                profile + @"\AppData\Roaming\Opera Software\**\{History,Cookies,Login Data,Web Data,Account Web Data,Bookmarks,Local State,Preferences,Secure Preferences,Favicons,Shortcuts,Top Sites,Visited Links,Media History,Network Action Predictor,DIPS,Extension Cookies,Trust Tokens,QuotaManager,SyncData.sqlite3}*",
+                profile + @"\AppData\Roaming\Opera Software\**\{Sessions\*,Extensions\*\*\manifest.json,Local Extension Settings\**,Network\{TransportSecurity,Network Persistent State,Reporting and NEL}*}",
+                profile + @"\AppData\Roaming\{Mozilla\Firefox,librewolf,Waterfox,zen,Floorp,Mullvad\MullvadBrowser,Moonchild Productions\Pale Moon,Moonchild Productions\Basilisk,Basilisk-Dev\Basilisk}\{profiles.ini,installs.ini,Profiles\**}",
+                profile + @"\**\TorBrowser\Data\Browser\**",
+                profile + @"\AppData\{Local,Roaming}\Microsoft\Internet Explorer\**",
+                profile + @"\AppData\Local\Microsoft\Windows\{History,Cookies,IEDownloadHistory,INetCookies}\**",
+                profile + @"\AppData\Local\Packages\Microsoft.MicrosoftEdge_*\AC\MicrosoftEdge\**",
 
                 // Credentials
                 profile + @"\AppData\*\Microsoft\{Credentials,Vault,Protect,Crypto}\**",
@@ -528,12 +538,17 @@ namespace CyLR
             "/private/etc/**",
             "/private/var/{log,at,audit,protected/xprotect,networkd/db,spool/cups}/**",
             "/private/var/db/{dslocal,lockdown,biome,CoreDuet,SystemPolicyConfiguration,com.apple.backgroundtaskmanagement,oah,dhcpclient,RemoteManagement,analyticsd,ManagedConfigurationFiles,SystemKeys,emondClients}/**",
-            "/private/var/db/{SystemKey,auth.db*,volinfo.database,diagnostics/*.log}",
+            "/private/var/db/{SystemKey,auth.db*,volinfo.database,diagnostics/*.log,diagnostics/**/*.tracev3,diagnostics/timesync/**,uuidtext/**}",
             "/private/var/folders/*/*/*/{com.apple.notificationcenter/db2/db*,com.apple.ScreenTimeAgent/Store/**}",
             "/private/var/folders/*/*/C/com.apple.QuickLook.thumbnailcache/{index.sqlite,cloudthumbnails.db}*",
             // Per-user TCC.db from macOS 27
             "/private/var/containers/Data/ProtectedSystem/*/Data/Library/Application Support/com.apple.TCC/**",
             "/System/Volumes/{Update/restore.log,Preboot/*/cryptex1/current/SystemVersion.plist}",
+            "/System/Library/CoreServices/SystemVersion.plist",
+            "/System/Volumes/Preboot/**/{AdminUserRecoveryInfo,CryptoUserInfo}.plist",
+            "/private/var/db/powerlog/Library/BatteryLife/{CurrentPowerlog.PLSQL*,Archives/*.PLSQL.gz}",
+            "/private/var/wireless/Library/Databases/DataUsage.sqlite*",
+            "{/System,,/Users/*,/private/var/*}/Library/ScriptingAdditions/**",
             "/{opt/homebrew,usr/local}/Cellar/*/*/INSTALL_RECEIPT.json",
             // All but the sealed part of /System
             "{,/[!sS]*/**,/System/Volumes/Data/**}/*.plist",
@@ -559,6 +574,10 @@ namespace CyLR
             "/{Users/*,private/var/root}/{.azure,.kube,.docker,.claude,.codex}/*",
             "/{Users/*,private/var/root}/.config/{fish,gh,gcloud,rclone}/*",
             "/{Users/*,private/var/root}/Library/{Biome,Cookies,Keychains,LaunchAgents,Logs,Safari,Shortcuts,Calendars,HTTPStorages}/**",
+            "/private/var/*/Library/LaunchAgents/**",
+            "/{Users/*,private/var/*}/Library/Saved Application State/**/{data.data,windows.plist,window_*.data}",
+            "/{Users/*,private/var/root}/.Trash/**",
+            "/Volumes/*/.Trashes/**",
             "/{Users/*,private/var/root}/Library/Containers/com.apple.Safari/Data/Library/{Cookies,Safari}/**",
             "/{Users/*,private/var/root}/Library/{Messages/chat.db*,Updates/**,Scripts/Folder Action Scripts/**}",
             "/{Users/*,private/var/root}/Library/Group Containers/{group.com.apple.usernoted/db2/db*,group.com.apple.notes/NoteStore.sqlite*,group.com.apple.spotlight/*}",
@@ -581,7 +600,8 @@ namespace CyLR
             "/{Users/*,private/var/root}/Library/Containers/com.apple.{corerecents.recentsd/Data/Library/Recents/Recents*,Maps/Data/Maps/MapsSync_0.0.1*}",
             "/{Users/*,private/var/root}/Library/Containers/com.apple.{TextEdit/Data/Library/Autosave Information,Stickies/Data/Library/Stickies}/**",
             "/{Users/*,private/var/root}/Library/Application Support/{com.apple.akd/*.db*,CallHistoryDB/**,FaceTime/FaceTime.sqlite3*}",
-            "/{Users/*,private/var/root}/Library/Mail/V*/MailData/Envelope Index*",
+            "/{Users/*,private/var/root}/Library/Mail/**",
+            "/{Users/*,private/var/root}/Library/Containers/com.apple.mail/Data/Library/Mail/**",
             "/{Users/*,private/var/root}/Library/{Caches/*/Cache.db*,**/ResourceLoadStatistics/observations.db*}",
 
             // Applications
@@ -595,19 +615,33 @@ namespace CyLR
             "/{Users/*,private/var/root}/{.anydesk/**,.anydesk_ad_*/**,.iterm2/*.json,.local/share/atuin/history.db*}",
             "/{Users/*,private/var/root}/Library/Application Support/iTerm2/{DynamicProfiles,SavedState,Scripts}/**",
 
+            // Shells & IDEs
+            "/{Users/*,private/var/root}/.local/share/{powershell/PSReadLine,xonsh,elvish,ion}/**",
+            "/{Users/*,private/var/root}/.config/{powershell,fish,elvish,ion,oil,filezilla,goose,github-copilot,tigervnc}/**",
+            "/{Users/*,private/var/root}/Library/Application Support/{Code/User,Cursor/{User,logs},Kiro/{User,logs}}/**",
+            "/{Users/*,private/var/root}/Library/Logs/Kiro/**",
+            "/{Users/*,private/var/root}/{.vscode-server/{data/{logs,Machine,User}/**,extensions/extensions.json},.vscode-insiders/extensions/extensions.json}",
+
             // AI agents
             "/{Users/*,private/var/root}/Library/Application Support/{Claude/*.json*,Claude/Claude Extensions/*/manifest.json,Claude/Claude Extensions Settings/*,Claude-3p/*.json,*/User/mcp.json}",
+            "/{Users/*,private/var/root}/Library/Application Support/Claude/**/{*.{jsonl,json,md,yaml,yml,toml,ldb,log,old,pem,db,sqlite,sqlite3,audit-key},*-{journal,wal},LOG*,MANIFEST*,Cookies*,Local State,Preferences,Trust Tokens*,ant-did,Network Persistent State,vmIP}",
+            "/{Users/*,private/var/root}/Library/Logs/Claude/**",
+            "/{Users/*,private/var/root}/Library/Application Support/goose/**",
             "/{Users/*,private/var/root}/Library/Application Support/{Claude,Codex}/**/{IndexedDB,Local Storage,Session Storage,WebStorage}/**",
             "/{Users/*,private/var/root}/{.ollama/{history,logs/*},.lmstudio/{conversations,server-logs}/**,Library/Application Support/Ollama/db.sqlite*}",
             "/{Users/*,private/var/root}/{.openclaw/{*,cron/**,skills/**,credentials/**,devices/**,identity/**},.hermes/{*.json,*.yaml,logs/*},.local/share/opencode/auth.json}",
             "/{Users/*,private/var/root}/{.gemini/*.json,.copilot/{*.json,hooks/**,logs/**},.config/opencode/*,.config/container/config.toml}",
+            "/{Users/*,private/var/root}/{.config/claude,.config/amp,.local/share/amp,.config/manicode*,.factory,.local/share/kilo,.config/kilo,.kimi,.pi,.qwen,.clawdbot,.moltbot,.moldbot}/**",
 
             // Browsers
-            "/{Users/*,private/var/root}/Library/Application Support/**/{History,Cookies,Login Data,Web Data,Bookmarks,Local State,Preferences}*",
-            "/{Users/*,private/var/root}/Library/Application Support/**/Local Extension Settings/**",
+            "/{Users/*,private/var/root}/Library/Application Support/**/{History,Cookies,Login Data,Web Data,Account Web Data,Bookmarks,Local State,Preferences,Secure Preferences,Favicons,Shortcuts,Top Sites,Visited Links,Media History,Network Action Predictor,DIPS,Extension Cookies,Trust Tokens,QuotaManager,SyncData.sqlite3}*",
+            "/{Users/*,private/var/root}/Library/Application Support/**/{Sessions/*,Extensions/*/*/manifest.json,Local Extension Settings/**,Network/{TransportSecurity,Network Persistent State,Reporting and NEL}*}",
             "**/Library/*Support/Google/Chrome/*/{*,Extensions/**}",
             "**/{places,downloads}.sqlite*",
-            "/{Users/*,private/var/root}/Library/Application Support/Firefox/Profiles/*/*",
+            "/{Users/*,private/var/root}/Library/Application Support/Firefox/{profiles.ini,installs.ini,Profiles/**}",
+            "/{Users/*,private/var/root}/Library/Application Support/{Google/Chrome,Chromium,BraveSoftware/Brave-Browser,Microsoft Edge,*Opera,Vivaldi}/**/File System/**",
+            "/{Users/*,private/var/root}/Library/Caches/{Google/Chrome,Chromium,BraveSoftware/Brave-Browser,Microsoft Edge,Firefox,com.operasoftware.Opera,com.apple.Safari,Vivaldi}/**",
+            "/{Users/*,private/var/root}/Library/Containers/com.apple.Safari/Data/Library/Caches/com.apple.Safari/**",
         };
 
         internal static readonly string[] LinuxPatterns =
@@ -699,12 +733,12 @@ namespace CyLR
             // Users
             "/{home/**,root,var/lib/*,srv/**,opt/**}/.ssh/*",
             "/{home/**,root}/.{bash,zsh,zprofile,zlogin,profile,less,netrc,pgpass,gitconfig,git-credentials,vault-token,x,tmux.conf,forward,dbshell,anydesk}*",
-            "/{home/**,root}/{.*history*,.*rc,.*_logout,.viminfo,.selected_editor,.wget-hsts}",
+            "/{home/**,root}/{.*history*,.*rc,.*_logout,.viminfo,.selected_editor,.wget-hsts,.rhosts,.mail_aliases,.login,.login_conf}",
             "/home/*/.identity",
             "/{home/**,root}/.config/{systemd,autostart*,fish,gh,rclone,ngrok,goose}/**",
             "/{home/**,root}/.config/{git/config,krdpserverrc}",
-            "/{home/**,root}/{.config/gcloud,.azure,.kube,.docker,.claude,.codex}/*",
-            "/{home/**,root}/{.aws,.gnupg,.anydesk,.vnc,.cloudflared,.vim/plugin}/**",
+            "/{home/**,root}/{.config/gcloud,.azure,.kube,.docker}/*",
+            "/{home/**,root}/{.aws,.gnupg,.anydesk,.vnc,.cloudflared,.vim/plugin,.ngrok2,.dropbox,.googleearth,.jenkins,.SynologyDrive,.steam,.ViberPC,.thunderbird,.thinlinc,.nx/config,.aspera/connect,.cloudflare-warp,cloudflare-warp}/**",
             "/{home/**,root}/.local/share/{fish/fish_history*,powershell/PSReadLine/*}",
             "/{home/**,root}/.local/{state/lesshst,share/{systemd,dbus-1,logs/RustDesk}/**}",
             "/{home/**,root}/.mongodb/mongosh/mongosh_repl_history",
@@ -719,16 +753,27 @@ namespace CyLR
             "/home/**/{recently-used.xbel,.zoom/logs/*}",
 
             // AI agents
-            "/{home/**,root}/{.claude.json,.lmstudio/{conversations,server-logs,credentials}/**,.ollama/{history,logs/*}}",
+            "/{home/**,root}/{.claude.json{,.backup},.lmstudio/{conversations,server-logs,credentials}/**,.ollama/{history,logs/*}}",
+            "/{home/**,root}/{.claude,.codex,.factory,.kimi,.kiro,.pi,.qwen,.clawdbot,.moltbot,.moldbot}/**",
             "/{home/**,root}/.openclaw/{*,cron/**,subagents/*,workspace/**/*.md,skills/**,credentials/**,devices/**,identity/**}",
             "/{home/**,root}/.hermes/{*.json,*.yaml,logs/*}",
             "/{home/**,root}/.copilot/{*.json,hooks/**,logs/**}",
-            "/{home/**,root}/.local/share/opencode/auth.json",
+            "/{home/**,root}/.local/{share/{opencode,goose,Block/goose,amp,kilo},state/opencode}/**",
+            "/{home/**,root}/.config/{claude,amp,manicode*,kilo,github-copilot,opencode}/**",
+            "/{home/**,root}/.config/{Code/User/{workspaceStorage/*/chatSessions/*,globalStorage/{emptyWindowChatSessions,transferredChatSessions,github.copilot-chat}/**},Cursor/{User,logs}/**}",
 
             // Browsers
-            "/home/**/{.config,snap,.var/app}/**/{History,Cookies,Login Data,Web Data,Bookmarks,Shortcuts,Top,Visited,Preferences}*",
-            "/home/*/.config/google-chrome/*/{Last*,Extensions/**}",
-            "/home/**/firefox/*/**/{*.sqlite*,*.json,*.jsonlz4,*.txt,*.db*,prefs.js}",
+            "/{home/**,root}/{.config,snap,.var/app}/**/{History,Cookies,Login Data,Web Data,Account Web Data,Bookmarks,Local State,Shortcuts,Top,Visited,Preferences,Secure Preferences,DIPS,Favicons,Media History,Network Action Predictor,Trust Tokens,QuotaManager,SyncData.sqlite3,Affiliation Database,WebAssistDatabase}*",
+            "/{home/**,root}/{.config,snap,.var/app}/**/{Sessions/*,Extensions/*/*/manifest.json,Local Extension Settings/**,File System/**,Network/{TransportSecurity,Network Persistent State,Reporting and NEL}*}",
+            "/{home/*,root}/.config/google-chrome/*/{Last*,Extensions/**}",
+            "/{home/**,root}/**/firefox/*/**/{*.sqlite*,*.json,*.jsonlz4,*.txt,*.db*,prefs.js,downloads.rdf}",
+            "/{home/**,root}/.local/share/Steam/config/htmlcache/**/{History,Cookies,Login Data,Web Data,Bookmarks,Preferences,SecurePreferences,Favicons,Shortcuts,Top Sites,Visited Links,Media History,Network Action Predictor,Network Persistent State,Reporting and NEL,DownloadMetadata,Extension Cookies,Trust Tokens,QuotaManager,SyncData.sqlite3}*",
+            "/{home/**,root}/.local/share/Steam/config/htmlcache/{Extensions,File System,Sessions}/**",
+            "/{home/**,root}/.local/share/konqueror/**",
+            "/{home/**,root}/.kde/share/{apps/{konqueror,kcookiejar}/**,config/konquerorrc}",
+            "/{home/**,root}/.cache/{BraveSoftware/Brave-Browser,google-chrome,microsoft-edge,mozilla/firefox,opera,vivaldi,kioexec,konqueror}/**",
+            "/{home/**,root}/{.var/app/*/cache,snap/*/common/.cache}/{BraveSoftware/Brave-Browser,google-chrome,chromium,microsoft-edge,mozilla/firefox,opera,vivaldi}/**",
+            "/{home/**,root}/snap/chromium/common/chromium/Default/Cache/**",
         };
 
         private static long GetSize(FileInfo file)
